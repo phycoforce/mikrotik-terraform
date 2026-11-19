@@ -152,10 +152,20 @@ resource "routeros_ip_dhcp_server_lease" "trusted_2" {
 # GMKtec K12 Static Lease (added 2026-11-10, re-pinned 2026-11-11 and
 # 2026-11-13 after wifi card swaps changed its MAC) — on wifi; same address it
 # last held dynamically. Matched on MAC only (no client-id), like the Roomba
-# lease.
+# lease. Became the backup adapter 2026-11-19 when a second wifi adapter was
+# added (see trusted_gmktec_k12_29).
 resource "routeros_ip_dhcp_server_lease" "trusted_gmktec_k12" {
   address     = "10.0.10.10"
   mac_address = "44:F7:9F:0E:12:59"
+  server      = routeros_ip_dhcp_server.trusted_dhcp.name
+  comment     = "GMKtec K12 Backup"
+}
+
+# GMKtec K12 second wifi adapter (added 2026-11-19) — pinned at the address it
+# held dynamically. MAC only, same as the backup lease above.
+resource "routeros_ip_dhcp_server_lease" "trusted_gmktec_k12_29" {
+  address     = "10.0.10.29"
+  mac_address = "28:94:01:D1:84:C1"
   server      = routeros_ip_dhcp_server.trusted_dhcp.name
   comment     = "GMKtec K12"
 }
