@@ -14,7 +14,7 @@ provider (pinned to **1.99.1** — see the quirk table in
 **Everything is managed**: interfaces, bridge/VLANs, IP addressing, DHCP, DNS,
 firewall (filter + NAT + rule ordering), BGP (Cilium peering), PPPoE,
 certificates, services, system settings, users and groups. Deliberately *not*
-managed: the 56 `Managed by ExternalDNS` DNS records (owned by the cluster's
+managed: the `Managed by ExternalDNS` DNS records (owned by the cluster's
 external-dns — managing them here causes a reconciliation fight), dynamic
 state (DHCP dynamic leases, dynamic bridge-VLAN rows), all passwords (set
 out-of-band; the provider can't read them back), and SSH authorized keys
