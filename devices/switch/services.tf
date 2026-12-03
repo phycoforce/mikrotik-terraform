@@ -1,5 +1,9 @@
 # ftp/telnet were enabled via RouterOS defaults when first imported; disabled
 # deliberately post-migration (2026-07-30, security findings item 2).
+# api/api-ssl disabled 2026-12-03 to match the router: the provider and
+# scripts/dump-ids.sh use REST over www-ssl only. The "via api" sessions that
+# accompany every REST login are RouterOS's internal API subsystem, not the
+# 8728/8729 listeners — the router has run REST with both disabled since 2026-07-30.
 #
 # NOTE: routeros_ip_service cannot be imported in provider v1.99.1 (see
 # imports.tf). These resources are adopted on first apply: the provider's
@@ -47,7 +51,7 @@ resource "routeros_ip_service" "winbox" {
 resource "routeros_ip_service" "api" {
   numbers  = "api"
   port     = 8728
-  disabled = false
+  disabled = true
 }
 
 resource "routeros_ip_service" "api_ssl" {
@@ -55,7 +59,7 @@ resource "routeros_ip_service" "api_ssl" {
   port        = 8729
   certificate = "none"
   tls_version = "any"
-  disabled    = false
+  disabled    = true
 }
 
 # DELIBERATELY UNMANAGED: the ninth static service row, "reverse-proxy" — a
