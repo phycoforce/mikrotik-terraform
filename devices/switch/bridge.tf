@@ -36,29 +36,41 @@ resource "routeros_interface_bridge_port" "sfp_sfpplus2" {
   }
 }
 
+# aionios (TrueNAS): untagged VLAN 20 for the NAS itself, plus tagged VLAN 99
+# for the UniFi OS VM (192.168.0.241). frame_types is pinned explicitly — with
+# ingress filtering on, tagged 99 frames are dropped unless the port admits
+# tagged frames AND is a vlan99 member.
 resource "routeros_interface_bridge_port" "sfp_sfpplus4" {
   bridge      = routeros_interface_bridge.br1.name
   interface   = routeros_interface_ethernet.sfp_sfpplus4.name
   pvid        = 20
-  frame_types = "admit-only-untagged-and-priority-tagged"
+  frame_types = "admit-all"
 }
 
+# k8s nodes (logos/pneuma/ontos): untagged VLAN 20, plus tagged VLANs for the
+# Multus macvlan attachments (VLAN 40 for Home Assistant). frame_types =
+# "admit-all" is the RouterOS default but is pinned so nobody tightens it:
+# admit-only-untagged would silently drop the tagged Multus frames while
+# VLAN 20 kept working.
 resource "routeros_interface_bridge_port" "sfp_sfpplus5" {
-  bridge    = routeros_interface_bridge.br1.name
-  interface = routeros_interface_ethernet.sfp_sfpplus5.name
-  pvid      = 20
+  bridge      = routeros_interface_bridge.br1.name
+  interface   = routeros_interface_ethernet.sfp_sfpplus5.name
+  pvid        = 20
+  frame_types = "admit-all"
 }
 
 resource "routeros_interface_bridge_port" "sfp_sfpplus6" {
-  bridge    = routeros_interface_bridge.br1.name
-  interface = routeros_interface_ethernet.sfp_sfpplus6.name
-  pvid      = 20
+  bridge      = routeros_interface_bridge.br1.name
+  interface   = routeros_interface_ethernet.sfp_sfpplus6.name
+  pvid        = 20
+  frame_types = "admit-all"
 }
 
 resource "routeros_interface_bridge_port" "sfp_sfpplus7" {
-  bridge    = routeros_interface_bridge.br1.name
-  interface = routeros_interface_ethernet.sfp_sfpplus7.name
-  pvid      = 20
+  bridge      = routeros_interface_bridge.br1.name
+  interface   = routeros_interface_ethernet.sfp_sfpplus7.name
+  pvid        = 20
+  frame_types = "admit-all"
 }
 
 resource "routeros_interface_bridge_port" "sfp_sfpplus8" {
@@ -100,13 +112,17 @@ resource "routeros_interface_bridge_vlan" "vlan40" {
   ]
 }
 
-# Management VLAN -- BR1 itself is tagged so BASE_VLAN stays reachable
+# Management VLAN -- BR1 itself is tagged so BASE_VLAN stays reachable.
+# sfp4 carries the UniFi OS VM on aionios. sfp5-7 carry the k8s nodes'
+# Multus VLAN 99 attachment, which is due to be removed once the UniFi
+# controller has fully moved off the cluster.
 resource "routeros_interface_bridge_vlan" "vlan99" {
   bridge   = routeros_interface_bridge.br1.name
   vlan_ids = ["99"]
   tagged = [
     routeros_interface_bridge.br1.name,
     routeros_interface_ethernet.sfp_sfpplus2.name,
+    routeros_interface_ethernet.sfp_sfpplus4.name,
     routeros_interface_ethernet.sfp_sfpplus5.name,
     routeros_interface_ethernet.sfp_sfpplus6.name,
     routeros_interface_ethernet.sfp_sfpplus7.name,

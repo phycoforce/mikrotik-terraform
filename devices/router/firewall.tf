@@ -1,4 +1,4 @@
-# Firewall filter — 24 static rules, 11 in chain=input and 13 in chain=forward.
+# Firewall filter — 25 static rules, 11 in chain=input and 14 in chain=forward.
 #
 # THIS FILE IS ORDINAL. RouterOS evaluates filter rules top-to-bottom and both
 # chains end in a terminal drop, so the order of the rules is part of the
@@ -245,6 +245,20 @@ resource "routeros_ip_firewall_filter" "forward_accept_trusted_switch" {
   in_interface     = routeros_interface_vlan.trusted_vlan.name
 }
 
+# 11a — UniFi OS VM on aionios (added 2026-12-03): web UI on 11443 and SSH.
+# The AP's inform/STUN/discovery traffic is L2 inside VLAN 99 and never
+# traverses this chain, so only TRUSTED→controller needs an accept.
+resource "routeros_ip_firewall_filter" "forward_accept_trusted_unifi" {
+  chain            = "forward"
+  action           = "accept"
+  comment          = "Trusted VLAN to UniFi controller"
+  connection_state = "new"
+  protocol         = "tcp"
+  dst_address      = routeros_ip_dns_record.unifi_internal.address
+  dst_port         = "22,11443"
+  in_interface     = routeros_interface_vlan.trusted_vlan.name
+}
+
 # 12
 resource "routeros_ip_firewall_filter" "forward_accept_plex" {
   chain             = "forward"
@@ -339,7 +353,7 @@ resource "routeros_ip_firewall_filter" "forward_drop_all" {
 # Filter rule order
 # ---------------------------------------------------------------------------
 #
-# routeros_move_items asserts the on-device order of the 23 rules above.
+# routeros_move_items asserts the on-device order of the 25 rules above.
 # Behaviour verified in the provider source (routeros/resource_move.go,
 # v1.99.1):
 #
@@ -367,7 +381,7 @@ resource "routeros_ip_firewall_filter" "forward_drop_all" {
 #   * Destroy only drops it from state (DefaultSystemDelete) and emits a
 #     warning; it never deletes or reorders rules.
 #
-# depends_on covers all 23 rules so the move cannot be attempted before every
+# depends_on covers all 25 rules so the move cannot be attempted before every
 # rule exists in state.
 resource "routeros_move_items" "firewall_filter_order" {
   resource_path = "/ip/firewall/filter"
@@ -390,6 +404,7 @@ resource "routeros_move_items" "firewall_filter_order" {
     routeros_ip_firewall_filter.forward_accept_kindles_cilium.id, # 9
     routeros_ip_firewall_filter.forward_accept_squid.id,          # 10
     routeros_ip_firewall_filter.forward_accept_trusted_switch.id, # 11
+    routeros_ip_firewall_filter.forward_accept_trusted_unifi.id,  # 11a
     routeros_ip_firewall_filter.forward_accept_plex.id,           # 12
     routeros_ip_firewall_filter.forward_accept_printer.id,        # 13
     routeros_ip_firewall_filter.forward_accept_soundbar.id,       # 13a
@@ -409,6 +424,7 @@ resource "routeros_move_items" "firewall_filter_order" {
     routeros_ip_firewall_filter.input_accept_externaldns_api,
     routeros_ip_firewall_filter.input_accept_mdns_iot,
     routeros_ip_firewall_filter.forward_accept_trusted_switch,
+    routeros_ip_firewall_filter.forward_accept_trusted_unifi,
     routeros_ip_firewall_filter.input_accept_base_vlan,
     routeros_ip_firewall_filter.input_accept_icmp,
     routeros_ip_firewall_filter.input_drop_all,

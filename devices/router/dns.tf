@@ -49,14 +49,15 @@ resource "routeros_ip_dns" "dns" {
 
 # Static DNS records
 #
-# 🚫 ONLY 7 of the 63 live /ip dns static entries are managed here
-# (MIGRATION-BRIEF.md §6.1). The other 56 carry comment="Managed by ExternalDNS"
-# and are owned by ExternalDNS in the Kubernetes cluster. Putting those under
-# Terraform creates a permanent reconciliation fight: ExternalDNS re-adds what
-# Terraform deletes and Terraform deletes what ExternalDNS adds, forever.
+# 🚫 ONLY the 8 hand-maintained /ip dns static entries are managed here
+# (MIGRATION-BRIEF.md §6.1). Every other live entry carries
+# comment="Managed by ExternalDNS" (64 of them on 2026-12-03) and is owned by
+# ExternalDNS in the Kubernetes cluster. Putting those under Terraform creates
+# a permanent reconciliation fight: ExternalDNS re-adds what Terraform deletes
+# and Terraform deletes what ExternalDNS adds, forever.
 # DO NOT ADD THEM HERE.
 #
-# All 7 rows below are ttl=1d on-device, which is the RouterOS default, so ttl
+# All rows below are ttl=1d on-device, which is the RouterOS default, so ttl
 # is left unset (the provider's TimeEqual diff suppression covers it).
 #
 # dns.nextdns.io has FOUR rows sharing one name (2x A + 2x AAAA), so each is an
@@ -67,6 +68,14 @@ resource "routeros_ip_dns_record" "aionios_internal" {
   name    = "aionios.internal"
   type    = "A"
   address = "10.0.20.10"
+}
+
+# UniFi OS VM on aionios (added 2026-12-03), BASE_VLAN. UI on :11443; reachable
+# from TRUSTED via the "Trusted VLAN to UniFi controller" rule in firewall.tf.
+resource "routeros_ip_dns_record" "unifi_internal" {
+  name    = "unifi.internal"
+  type    = "A"
+  address = "192.168.0.241"
 }
 
 resource "routeros_ip_dns_record" "pihole_internal" {
