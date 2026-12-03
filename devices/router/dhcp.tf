@@ -109,15 +109,31 @@ resource "routeros_ip_dhcp_server_network" "iot" {
   dns_server = ["1.1.1.1", "8.8.8.8"]
 }
 
+# BASE also hands UniFi devices the controller address via option 43 (below),
+# so a factory-reset AP finds the UniFi OS VM without L2 discovery.
 resource "routeros_ip_dhcp_server_network" "base" {
-  address    = "192.168.0.0/24"
-  gateway    = "192.168.0.1"
-  dns_server = ["192.168.0.1"]
+  address     = "192.168.0.0/24"
+  gateway     = "192.168.0.1"
+  dns_server  = ["192.168.0.1"]
+  dhcp_option = [routeros_ip_dhcp_server_option.unifi_controller.name]
+}
+
+# DHCP options
+
+# Option 43, Ubiquiti format (added 2026-12-03): sub-option 0x01, length 0x04,
+# then the controller IPv4 — c0a800f1 = 192.168.0.241, the UniFi OS VM
+# (unifi.internal in dns.tf). Change both together. Not forced: RouterOS
+# sends it only to clients that request option 43, which UniFi devices do;
+# already-adopted devices ignore it.
+resource "routeros_ip_dhcp_server_option" "unifi_controller" {
+  name  = "unifi-controller"
+  code  = 43
+  value = "0x0104c0a800f1"
 }
 
 # Static DHCP leases
-# Only the 12 static leases are managed; the 16 dynamic:true leases on the live
-# device are not (and must not be) under Terraform management.
+# Only static leases are managed; the dynamic:true leases on the live device
+# are not (and must not be) under Terraform management.
 #
 # host_name, class_id and every active_* attribute are read-only and are
 # therefore not expressed here.
@@ -221,6 +237,18 @@ resource "routeros_ip_dhcp_server_lease" "untrusted_alexs_kindle" {
   client_id   = "1:20:be:b8:b0:77:6c"
   server      = routeros_ip_dhcp_server.untrusted_dhcp.name
   comment     = "Alex's Kindle"
+}
+
+# BASE_DHCP
+
+# U7 Pro AP (added 2026-12-03) — pinned at the address it held dynamically,
+# which the UniFi OS controller on 192.168.0.241 knows it by. Inside BASE_POOL
+# like the other in-pool static leases; matched on MAC only.
+resource "routeros_ip_dhcp_server_lease" "base_u7_pro" {
+  address     = "192.168.0.13"
+  mac_address = "9C:05:D6:3C:85:F1"
+  server      = routeros_ip_dhcp_server.base_dhcp.name
+  comment     = "U7 Pro AP"
 }
 
 # IOT_DHCP
