@@ -140,14 +140,16 @@ resource "routeros_ip_dhcp_server_network" "unifi" {
 # DHCP options
 
 # Option 43, Ubiquiti format (added 2026-12-03): sub-option 0x01, length 0x04,
-# then the controller IPv4 — 0a0032f1 = 10.0.50.241, the UniFi OS VM
-# (unifi.internal in dns.tf). Change both together. Not forced: RouterOS
-# sends it only to clients that request option 43, which UniFi devices do;
-# already-adopted devices ignore it.
+# then the controller IPv4 as hex, derived from unifi.internal in dns.tf so a
+# re-address is a one-line change there (10.0.50.241 -> 0x01040a0032f1). Not
+# forced: RouterOS sends it only to clients that request option 43, which
+# UniFi devices do; already-adopted devices ignore it.
 resource "routeros_ip_dhcp_server_option" "unifi_controller" {
-  name  = "unifi-controller"
-  code  = 43
-  value = "0x01040a0032f1"
+  name = "unifi-controller"
+  code = 43
+  value = format("0x0104%s", join("", [
+    for octet in split(".", routeros_ip_dns_record.unifi_internal.address) : format("%02x", tonumber(octet))
+  ]))
 }
 
 # Static DHCP leases

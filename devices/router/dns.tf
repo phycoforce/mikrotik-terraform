@@ -74,7 +74,9 @@ resource "routeros_ip_dns_record" "aionios_internal" {
 # 2026-12-04, static address in the guest). UI on :11443; reachable
 # from TRUSTED via the "Trusted VLAN to UniFi controller" rule in firewall.tf.
 # ttl 5m (not the 1d default) so a re-address propagates quickly: the AP and
-# the cluster's blackbox probe both follow this name.
+# the cluster's blackbox probe both follow this name. This address is the
+# single source for the controller IP: the two UniFi forward rules in
+# firewall.tf and DHCP option 43 in dhcp.tf are derived from it.
 resource "routeros_ip_dns_record" "unifi_internal" {
   name    = "unifi.internal"
   type    = "A"
