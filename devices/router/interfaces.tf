@@ -98,6 +98,14 @@ resource "routeros_interface_vlan" "iot_vlan" {
   vlan_id   = 40
 }
 
+# UniFi gear (added 2026-12-04): AP management + UniFi OS VM. Member of the
+# VLAN list (DNS/DHCP/internet) but deliberately NOT of MGMT.
+resource "routeros_interface_vlan" "unifi_vlan" {
+  interface = routeros_interface_bridge.br1.name
+  name      = "UNIFI_VLAN"
+  vlan_id   = 50
+}
+
 resource "routeros_interface_vlan" "vodafone_vlan" {
   interface = routeros_interface_ethernet.ether2.name
   name      = "VODAFONE_VLAN"
@@ -171,6 +179,11 @@ resource "routeros_interface_list_member" "vlan_base_vlan" {
 
 resource "routeros_interface_list_member" "vlan_iot_vlan" {
   interface = routeros_interface_vlan.iot_vlan.name
+  list      = routeros_interface_list.vlan.name
+}
+
+resource "routeros_interface_list_member" "vlan_unifi_vlan" {
+  interface = routeros_interface_vlan.unifi_vlan.name
   list      = routeros_interface_list.vlan.name
 }
 

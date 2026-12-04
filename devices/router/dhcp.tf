@@ -27,6 +27,12 @@ resource "routeros_ip_pool" "iot_pool" {
   ranges = ["10.0.40.2-10.0.40.240"]
 }
 
+# .241 and up stay outside the pool for the UniFi OS VM's static address.
+resource "routeros_ip_pool" "unifi_pool" {
+  name   = "UNIFI_POOL"
+  ranges = ["10.0.50.2-10.0.50.240"]
+}
+
 # DHCP servers
 # One server per VLAN interface, each bound to that VLAN's pool.
 #
@@ -74,6 +80,13 @@ resource "routeros_ip_dhcp_server" "iot_dhcp" {
   dynamic_lease_identifiers = "client-mac,client-id"
 }
 
+resource "routeros_ip_dhcp_server" "unifi_dhcp" {
+  name                      = "UNIFI_DHCP"
+  address_pool              = routeros_ip_pool.unifi_pool.name
+  interface                 = routeros_interface_vlan.unifi_vlan.name
+  dynamic_lease_identifiers = "client-mac,client-id"
+}
+
 # DHCP networks
 # Standalone rows keyed on the subnet, not on a DHCP server. TRUSTED and SERVER
 # also hand out PXE/netboot.xyz pointers (next_server is aionios, 10.0.20.10).
@@ -109,26 +122,32 @@ resource "routeros_ip_dhcp_server_network" "iot" {
   dns_server = ["1.1.1.1", "8.8.8.8"]
 }
 
-# BASE also hands UniFi devices the controller address via option 43 (below),
-# so a factory-reset AP finds the UniFi OS VM without L2 discovery.
 resource "routeros_ip_dhcp_server_network" "base" {
-  address     = "192.168.0.0/24"
-  gateway     = "192.168.0.1"
-  dns_server  = ["192.168.0.1"]
+  address    = "192.168.0.0/24"
+  gateway    = "192.168.0.1"
+  dns_server = ["192.168.0.1"]
+}
+
+# UNIFI also hands UniFi devices the controller address via option 43 (below),
+# so a factory-reset AP finds the UniFi OS VM without L2 discovery.
+resource "routeros_ip_dhcp_server_network" "unifi" {
+  address     = "10.0.50.0/24"
+  gateway     = "10.0.50.1"
+  dns_server  = ["10.0.50.1"]
   dhcp_option = [routeros_ip_dhcp_server_option.unifi_controller.name]
 }
 
 # DHCP options
 
 # Option 43, Ubiquiti format (added 2026-12-03): sub-option 0x01, length 0x04,
-# then the controller IPv4 — c0a800f1 = 192.168.0.241, the UniFi OS VM
+# then the controller IPv4 — 0a0032f1 = 10.0.50.241, the UniFi OS VM
 # (unifi.internal in dns.tf). Change both together. Not forced: RouterOS
 # sends it only to clients that request option 43, which UniFi devices do;
 # already-adopted devices ignore it.
 resource "routeros_ip_dhcp_server_option" "unifi_controller" {
   name  = "unifi-controller"
   code  = 43
-  value = "0x0104c0a800f1"
+  value = "0x01040a0032f1"
 }
 
 # Static DHCP leases
@@ -239,15 +258,14 @@ resource "routeros_ip_dhcp_server_lease" "untrusted_alexs_kindle" {
   comment     = "Alex's Kindle"
 }
 
-# BASE_DHCP
+# UNIFI_DHCP
 
-# U7 Pro AP (added 2026-12-03) — pinned at the address it held dynamically,
-# which the UniFi OS controller on 192.168.0.241 knows it by. Inside BASE_POOL
-# like the other in-pool static leases; matched on MAC only.
-resource "routeros_ip_dhcp_server_lease" "base_u7_pro" {
-  address     = "192.168.0.13"
+# U7 Pro AP on UNIFI_VLAN (added 2026-12-04) — same host part it had on BASE
+# (192.168.0.13, its lease there until the move). Matched on MAC only.
+resource "routeros_ip_dhcp_server_lease" "unifi_u7_pro" {
+  address     = "10.0.50.13"
   mac_address = "9C:05:D6:3C:85:F1"
-  server      = routeros_ip_dhcp_server.base_dhcp.name
+  server      = routeros_ip_dhcp_server.unifi_dhcp.name
   comment     = "U7 Pro AP"
 }
 

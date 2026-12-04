@@ -49,8 +49,9 @@ Rules of the road:
   `curl -k https://192.168.0.2`.
 - Never add DNS records with comment `Managed by ExternalDNS` here, and never
   import them.
-- `ether1` on each device is untagged VLAN 99 — the physical recovery port if
-  an apply ever goes wrong.
+- Router `ether8` and switch `ether1` are untagged VLAN 99 — the physical
+  recovery ports if an apply ever goes wrong. (Router `ether1` is the UniFi
+  AP's port, on VLAN 50.)
 
 ## Credentials
 

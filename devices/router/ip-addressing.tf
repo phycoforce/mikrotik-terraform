@@ -36,3 +36,9 @@ resource "routeros_ip_address" "iot_vlan" {
   interface = routeros_interface_vlan.iot_vlan.name
   network   = "10.0.40.0"
 }
+
+resource "routeros_ip_address" "unifi_vlan" {
+  address   = "10.0.50.1/24"
+  interface = routeros_interface_vlan.unifi_vlan.name
+  network   = "10.0.50.0"
+}

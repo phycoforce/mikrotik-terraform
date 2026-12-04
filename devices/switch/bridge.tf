@@ -36,10 +36,10 @@ resource "routeros_interface_bridge_port" "sfp_sfpplus2" {
   }
 }
 
-# aionios (TrueNAS): untagged VLAN 20 for the NAS itself, plus tagged VLAN 99
-# for the UniFi OS VM (192.168.0.241). frame_types is pinned explicitly — with
-# ingress filtering on, tagged 99 frames are dropped unless the port admits
-# tagged frames AND is a vlan99 member.
+# aionios (TrueNAS): untagged VLAN 20 for the NAS itself, plus tagged VLAN 50
+# for the UniFi OS VM (10.0.50.241; on VLAN 99 until 2026-12-04). frame_types
+# is pinned explicitly — with ingress filtering on, tagged 50 frames are
+# dropped unless the port admits tagged frames AND is a vlan50 member.
 resource "routeros_interface_bridge_port" "sfp_sfpplus4" {
   bridge      = routeros_interface_bridge.br1.name
   interface   = routeros_interface_ethernet.sfp_sfpplus4.name
@@ -112,17 +112,28 @@ resource "routeros_interface_bridge_vlan" "vlan40" {
   ]
 }
 
+# UniFi VLAN (added 2026-12-04): uplink to the router and aionios (UniFi OS
+# VM). BR1 is deliberately NOT tagged -- the switch has no address on this
+# VLAN and never sees its traffic on the CPU.
+resource "routeros_interface_bridge_vlan" "vlan50" {
+  bridge   = routeros_interface_bridge.br1.name
+  vlan_ids = ["50"]
+  tagged = [
+    routeros_interface_ethernet.sfp_sfpplus2.name,
+    routeros_interface_ethernet.sfp_sfpplus4.name,
+  ]
+}
+
 # Management VLAN -- BR1 itself is tagged so BASE_VLAN stays reachable.
-# sfp4 carries the UniFi OS VM on aionios. sfp5-7 carry the k8s nodes'
-# Multus VLAN 99 attachment, which is due to be removed once the UniFi
-# controller has fully moved off the cluster.
+# sfp5-7 carry the k8s nodes' Multus VLAN 99 attachment, which is due to be
+# removed once the UniFi controller has fully moved off the cluster. sfp4
+# (aionios) left VLAN 99 on 2026-12-04 when the UniFi OS VM moved to VLAN 50.
 resource "routeros_interface_bridge_vlan" "vlan99" {
   bridge   = routeros_interface_bridge.br1.name
   vlan_ids = ["99"]
   tagged = [
     routeros_interface_bridge.br1.name,
     routeros_interface_ethernet.sfp_sfpplus2.name,
-    routeros_interface_ethernet.sfp_sfpplus4.name,
     routeros_interface_ethernet.sfp_sfpplus5.name,
     routeros_interface_ethernet.sfp_sfpplus6.name,
     routeros_interface_ethernet.sfp_sfpplus7.name,

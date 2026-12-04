@@ -1,4 +1,4 @@
-# Firewall filter — 30 static rules, 15 in chain=input and 15 in chain=forward.
+# Firewall filter — 26 static rules, 11 in chain=input and 15 in chain=forward.
 #
 # THIS FILE IS ORDINAL. RouterOS evaluates filter rules top-to-bottom and both
 # chains end in a terminal drop, so the order of the rules is part of the
@@ -37,45 +37,6 @@ resource "routeros_ip_firewall_filter" "input_accept_estab" {
   action           = "accept"
   comment          = "Allow Estab & Related"
   connection_state = "established,related"
-}
-
-# 1a-1d — UniFi OS VM lockdown (added 2026-12-03). The VM sits on BASE_VLAN,
-# which is in MGMT, so rule 2 would otherwise give it full router access.
-# It gets DNS and ICMP only; everything else it sends to the router (SSH,
-# WinBox, WebFig, REST) is dropped. Must stay above rules 2 and 3. Forward
-# traffic (internet egress, TRUSTED→controller) is untouched. MAC-Telnet/
-# MAC-WinBox are L2 and not covered by this — see /tool mac-server.
-resource "routeros_ip_firewall_filter" "input_accept_unifi_dns_udp" {
-  chain       = "input"
-  action      = "accept"
-  comment     = "UniFi VM: DNS to router (udp)"
-  protocol    = "udp"
-  dst_port    = "53"
-  src_address = routeros_ip_dns_record.unifi_internal.address
-}
-
-resource "routeros_ip_firewall_filter" "input_accept_unifi_dns_tcp" {
-  chain       = "input"
-  action      = "accept"
-  comment     = "UniFi VM: DNS to router (tcp)"
-  protocol    = "tcp"
-  dst_port    = "53"
-  src_address = routeros_ip_dns_record.unifi_internal.address
-}
-
-resource "routeros_ip_firewall_filter" "input_accept_unifi_icmp" {
-  chain       = "input"
-  action      = "accept"
-  comment     = "UniFi VM: ICMP to router"
-  protocol    = "icmp"
-  src_address = routeros_ip_dns_record.unifi_internal.address
-}
-
-resource "routeros_ip_firewall_filter" "input_drop_unifi" {
-  chain       = "input"
-  action      = "drop"
-  comment     = "UniFi VM: drop other router access"
-  src_address = routeros_ip_dns_record.unifi_internal.address
 }
 
 # 2 — hardened 2026-07-30 (report finding 3): was in-interface-list=VLAN,
@@ -285,8 +246,10 @@ resource "routeros_ip_firewall_filter" "forward_accept_trusted_switch" {
 }
 
 # 11a — UniFi OS VM on aionios (added 2026-12-03): web UI on 11443 and SSH.
-# The AP's inform/STUN/discovery traffic is L2 inside VLAN 99 and never
-# traverses this chain, so only TRUSTED→controller needs an accept.
+# The AP's inform/STUN/discovery traffic is L2 inside UNIFI_VLAN (50) and never
+# traverses this chain, so only TRUSTED→controller needs an accept. The VM's
+# own router access needs no rules of its own since moving to UNIFI_VLAN on
+# 2026-12-04: it is in the VLAN list (DNS/DHCP/internet), not in MGMT.
 resource "routeros_ip_firewall_filter" "forward_accept_trusted_unifi" {
   chain            = "forward"
   action           = "accept"
@@ -413,7 +376,7 @@ resource "routeros_ip_firewall_filter" "forward_drop_all" {
 # Filter rule order
 # ---------------------------------------------------------------------------
 #
-# routeros_move_items asserts the on-device order of the 30 rules above.
+# routeros_move_items asserts the on-device order of the 26 rules above.
 # Behaviour verified in the provider source (routeros/resource_move.go,
 # v1.99.1):
 #
@@ -441,17 +404,13 @@ resource "routeros_ip_firewall_filter" "forward_drop_all" {
 #   * Destroy only drops it from state (DefaultSystemDelete) and emits a
 #     warning; it never deletes or reorders rules.
 #
-# depends_on covers all 30 rules so the move cannot be attempted before every
+# depends_on covers all 26 rules so the move cannot be attempted before every
 # rule exists in state.
 resource "routeros_move_items" "firewall_filter_order" {
   resource_path = "/ip/firewall/filter"
 
   sequence = [
     routeros_ip_firewall_filter.input_accept_estab.id,             # 1
-    routeros_ip_firewall_filter.input_accept_unifi_dns_udp.id,     # 1a
-    routeros_ip_firewall_filter.input_accept_unifi_dns_tcp.id,     # 1b
-    routeros_ip_firewall_filter.input_accept_unifi_icmp.id,        # 1c
-    routeros_ip_firewall_filter.input_drop_unifi.id,               # 1d
     routeros_ip_firewall_filter.input_accept_vlan.id,              # 2
     routeros_ip_firewall_filter.input_accept_base_vlan.id,         # 3
     routeros_ip_firewall_filter.input_accept_dns_udp.id,           # 3a
@@ -481,10 +440,6 @@ resource "routeros_move_items" "firewall_filter_order" {
 
   depends_on = [
     routeros_ip_firewall_filter.input_accept_estab,
-    routeros_ip_firewall_filter.input_accept_unifi_dns_udp,
-    routeros_ip_firewall_filter.input_accept_unifi_dns_tcp,
-    routeros_ip_firewall_filter.input_accept_unifi_icmp,
-    routeros_ip_firewall_filter.input_drop_unifi,
     routeros_ip_firewall_filter.input_accept_vlan,
     routeros_ip_firewall_filter.input_accept_dns_udp,
     routeros_ip_firewall_filter.input_accept_dns_tcp,

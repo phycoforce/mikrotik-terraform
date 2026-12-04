@@ -70,12 +70,16 @@ resource "routeros_ip_dns_record" "aionios_internal" {
   address = "10.0.20.10"
 }
 
-# UniFi OS VM on aionios (added 2026-12-03), BASE_VLAN. UI on :11443; reachable
+# UniFi OS VM on aionios (added 2026-12-03; moved from BASE_VLAN to UNIFI_VLAN
+# 2026-12-04, static address in the guest). UI on :11443; reachable
 # from TRUSTED via the "Trusted VLAN to UniFi controller" rule in firewall.tf.
+# ttl 5m (not the 1d default) so a re-address propagates quickly: the AP and
+# the cluster's blackbox probe both follow this name.
 resource "routeros_ip_dns_record" "unifi_internal" {
   name    = "unifi.internal"
   type    = "A"
-  address = "192.168.0.241"
+  address = "10.0.50.241"
+  ttl     = "5m"
 }
 
 resource "routeros_ip_dns_record" "pihole_internal" {

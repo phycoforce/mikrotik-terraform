@@ -6,7 +6,7 @@
 # layer-2 and bypasses the /ip firewall input chain entirely, so "all" quietly
 # undid the input-chain lockdown and the neighbor-discovery restriction.
 # Mirrors the switch module, which pins the same two settings to its BASE list.
-# IP-based recovery over ether1/VLAN 99 is unaffected.
+# IP-based recovery over ether8/VLAN 99 is unaffected.
 
 resource "routeros_tool_mac_server" "settings" {
   allowed_interface_list = routeros_interface_list.mgmt.name
