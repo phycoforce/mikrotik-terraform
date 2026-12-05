@@ -1,4 +1,4 @@
-# Firewall filter — 26 static rules, 11 in chain=input and 15 in chain=forward.
+# Firewall filter — 28 static rules, 11 in chain=input and 17 in chain=forward.
 #
 # THIS FILE IS ORDINAL. RouterOS evaluates filter rules top-to-bottom and both
 # chains end in a terminal drop, so the order of the rules is part of the
@@ -186,6 +186,19 @@ resource "routeros_ip_firewall_filter" "forward_accept_estab" {
   connection_state = "established,related"
 }
 
+# 7a — the VPS may answer, never open (added 2026-12-05, see wireguard.tf).
+# Anything from wg-vps still unmatched after rule 7 is new or invalid. This
+# sits right below the estab accept, not just above the terminal drop, so the
+# deny holds even while rule 17 is disabled for testing and cannot be
+# shadowed by a broad accept added further down. A deliberate VPS->home
+# carve-out must go ABOVE this rule.
+resource "routeros_ip_firewall_filter" "forward_drop_vps_initiated" {
+  chain        = "forward"
+  action       = "drop"
+  comment      = "Drop VPS-initiated traffic"
+  in_interface = routeros_interface_wireguard.wg_vps.name
+}
+
 # 8
 # dst_address_list is the literal list name: the "k8s-cluster" list is a set of
 # individual routeros_ip_firewall_addr_list rows in firewall-addr-lists.tf with
@@ -319,6 +332,18 @@ resource "routeros_ip_firewall_filter" "forward_accept_soundbar" {
   in_interface     = routeros_interface_vlan.trusted_vlan.name
 }
 
+# 13b — TRUSTED to the Hetzner VPS over the site-to-site tunnel (added
+# 2026-12-05). No port matcher: ufw on the VPS owns port policy, so a new VPS
+# service needs no router change.
+resource "routeros_ip_firewall_filter" "forward_accept_trusted_vps" {
+  chain            = "forward"
+  action           = "accept"
+  comment          = "Trusted VLAN to VPS"
+  connection_state = "new"
+  in_interface     = routeros_interface_vlan.trusted_vlan.name
+  out_interface    = routeros_interface_wireguard.wg_vps.name
+}
+
 # 14
 resource "routeros_ip_firewall_filter" "forward_accept_vlan_internet" {
   chain              = "forward"
@@ -376,7 +401,7 @@ resource "routeros_ip_firewall_filter" "forward_drop_all" {
 # Filter rule order
 # ---------------------------------------------------------------------------
 #
-# routeros_move_items asserts the on-device order of the 26 rules above.
+# routeros_move_items asserts the on-device order of the 28 rules above.
 # Behaviour verified in the provider source (routeros/resource_move.go,
 # v1.99.1):
 #
@@ -404,7 +429,7 @@ resource "routeros_ip_firewall_filter" "forward_drop_all" {
 #   * Destroy only drops it from state (DefaultSystemDelete) and emits a
 #     warning; it never deletes or reorders rules.
 #
-# depends_on covers all 26 rules so the move cannot be attempted before every
+# depends_on covers all 28 rules so the move cannot be attempted before every
 # rule exists in state.
 resource "routeros_move_items" "firewall_filter_order" {
   resource_path = "/ip/firewall/filter"
@@ -423,6 +448,7 @@ resource "routeros_move_items" "firewall_filter_order" {
     routeros_ip_firewall_filter.input_drop_all.id,                 # 5
     routeros_ip_firewall_filter.forward_fasttrack_estab.id,        # 6
     routeros_ip_firewall_filter.forward_accept_estab.id,           # 7
+    routeros_ip_firewall_filter.forward_drop_vps_initiated.id,     # 7a
     routeros_ip_firewall_filter.forward_accept_cilium.id,          # 8
     routeros_ip_firewall_filter.forward_accept_kindles_cilium.id,  # 9
     routeros_ip_firewall_filter.forward_accept_squid.id,           # 10
@@ -432,6 +458,7 @@ resource "routeros_move_items" "firewall_filter_order" {
     routeros_ip_firewall_filter.forward_accept_plex.id,            # 12
     routeros_ip_firewall_filter.forward_accept_printer.id,         # 13
     routeros_ip_firewall_filter.forward_accept_soundbar.id,        # 13a
+    routeros_ip_firewall_filter.forward_accept_trusted_vps.id,     # 13b
     routeros_ip_firewall_filter.forward_accept_vlan_internet.id,   # 14
     routeros_ip_firewall_filter.forward_accept_soulseek.id,        # 15
     routeros_ip_firewall_filter.forward_accept_palworld.id,        # 16
@@ -455,12 +482,14 @@ resource "routeros_move_items" "firewall_filter_order" {
     routeros_ip_firewall_filter.input_drop_all,
     routeros_ip_firewall_filter.forward_fasttrack_estab,
     routeros_ip_firewall_filter.forward_accept_estab,
+    routeros_ip_firewall_filter.forward_drop_vps_initiated,
     routeros_ip_firewall_filter.forward_accept_cilium,
     routeros_ip_firewall_filter.forward_accept_kindles_cilium,
     routeros_ip_firewall_filter.forward_accept_squid,
     routeros_ip_firewall_filter.forward_accept_plex,
     routeros_ip_firewall_filter.forward_accept_printer,
     routeros_ip_firewall_filter.forward_accept_soundbar,
+    routeros_ip_firewall_filter.forward_accept_trusted_vps,
     routeros_ip_firewall_filter.forward_accept_vlan_internet,
     routeros_ip_firewall_filter.forward_accept_soulseek,
     routeros_ip_firewall_filter.forward_accept_palworld,

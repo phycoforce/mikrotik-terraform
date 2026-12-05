@@ -35,3 +35,9 @@ variable "pppoe_password" {
   sensitive   = true
   description = "Vodafone PPPoE password for the Vodafone_PPPOE client interface."
 }
+
+variable "wg_vps_psk" {
+  type        = string
+  sensitive   = true
+  description = "WireGuard pre-shared key for the wg-vps peer (1Password: \"WireGuard PSK - home router to Hetzner VPS\"). Same value as wg_vps_psk in the vps repo's secrets.yml."
+}

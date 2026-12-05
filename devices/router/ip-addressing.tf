@@ -1,6 +1,7 @@
 # Interface IP addresses
-# One gateway address per VLAN interface. The dynamic PPPoE WAN address
-# (84.64.167.76/32 on Vodafone_PPPOE) is assigned by the ISP and is not managed.
+# One gateway address per VLAN interface. The PPPoE WAN address is DYNAMIC
+# (assigned by the ISP on Vodafone_PPPOE, changes over time) and is not managed.
+# The site-to-site tunnel address lives in wireguard.tf.
 
 # Management address (in-band, rides BASE_VLAN)
 resource "routeros_ip_address" "base_vlan" {

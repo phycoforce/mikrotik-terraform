@@ -49,7 +49,7 @@ resource "routeros_ip_dns" "dns" {
 
 # Static DNS records
 #
-# 🚫 ONLY the 8 hand-maintained /ip dns static entries are managed here
+# 🚫 ONLY the 9 hand-maintained /ip dns static entries are managed here
 # (MIGRATION-BRIEF.md §6.1). Every other live entry carries
 # comment="Managed by ExternalDNS" (64 of them on 2026-12-03) and is owned by
 # ExternalDNS in the Kubernetes cluster. Putting those under Terraform creates
@@ -120,4 +120,13 @@ resource "routeros_ip_dns_record" "palworld_bunny_ac" {
   name    = "palworld.bunny.ac"
   type    = "A"
   address = "10.0.20.246"
+}
+
+# Hetzner VPS over the site-to-site tunnel (added 2026-12-05, see
+# wireguard.tf). Reachable from TRUSTED only; away from home use the VPS's
+# tailnet name instead — this resolves over the tailnet but does not route.
+resource "routeros_ip_dns_record" "vps_internal" {
+  name    = "vps.internal"
+  type    = "A"
+  address = "10.255.0.2"
 }
