@@ -1,4 +1,4 @@
-# Firewall filter — 28 static rules, 11 in chain=input and 17 in chain=forward.
+# Firewall filter — 29 static rules, 11 in chain=input and 18 in chain=forward.
 #
 # THIS FILE IS ORDINAL. RouterOS evaluates filter rules top-to-bottom and both
 # chains end in a terminal drop, so the order of the rules is part of the
@@ -344,6 +344,30 @@ resource "routeros_ip_firewall_filter" "forward_accept_trusted_vps" {
   out_interface    = routeros_interface_wireguard.wg_vps.name
 }
 
+# 13c — mihomo (k8s, LB 10.0.20.242) to sing-box on the VPS over the tunnel
+# (added 2026-12-05), replacing its connection to the VPS's public IP. Cilium
+# masquerades pod egress to the node address, so the source is the three
+# nodes (k8s-nodes). Unlike 13b this is pinned to tcp/3128: every pod in the
+# cluster egresses as a node IP, so the router keeps that path as narrow as
+# the one service that needs it. TCP only — mihomo's ss UDP relay is unused
+# (browsers reach mihomo as an HTTP proxy).
+resource "routeros_ip_firewall_filter" "forward_accept_k8s_vps_proxy" {
+  chain            = "forward"
+  action           = "accept"
+  comment          = "k8s nodes to VPS proxy (sing-box)"
+  connection_state = "new"
+  protocol         = "tcp"
+  dst_port         = "3128"
+  src_address_list = "k8s-nodes"
+  out_interface    = routeros_interface_wireguard.wg_vps.name
+
+  depends_on = [
+    routeros_ip_firewall_addr_list.k8s_nodes_logos,
+    routeros_ip_firewall_addr_list.k8s_nodes_ontos,
+    routeros_ip_firewall_addr_list.k8s_nodes_pneuma,
+  ]
+}
+
 # 14
 resource "routeros_ip_firewall_filter" "forward_accept_vlan_internet" {
   chain              = "forward"
@@ -401,7 +425,7 @@ resource "routeros_ip_firewall_filter" "forward_drop_all" {
 # Filter rule order
 # ---------------------------------------------------------------------------
 #
-# routeros_move_items asserts the on-device order of the 28 rules above.
+# routeros_move_items asserts the on-device order of the 29 rules above.
 # Behaviour verified in the provider source (routeros/resource_move.go,
 # v1.99.1):
 #
@@ -429,7 +453,7 @@ resource "routeros_ip_firewall_filter" "forward_drop_all" {
 #   * Destroy only drops it from state (DefaultSystemDelete) and emits a
 #     warning; it never deletes or reorders rules.
 #
-# depends_on covers all 28 rules so the move cannot be attempted before every
+# depends_on covers all 29 rules so the move cannot be attempted before every
 # rule exists in state.
 resource "routeros_move_items" "firewall_filter_order" {
   resource_path = "/ip/firewall/filter"
@@ -459,6 +483,7 @@ resource "routeros_move_items" "firewall_filter_order" {
     routeros_ip_firewall_filter.forward_accept_printer.id,         # 13
     routeros_ip_firewall_filter.forward_accept_soundbar.id,        # 13a
     routeros_ip_firewall_filter.forward_accept_trusted_vps.id,     # 13b
+    routeros_ip_firewall_filter.forward_accept_k8s_vps_proxy.id,   # 13c
     routeros_ip_firewall_filter.forward_accept_vlan_internet.id,   # 14
     routeros_ip_firewall_filter.forward_accept_soulseek.id,        # 15
     routeros_ip_firewall_filter.forward_accept_palworld.id,        # 16
@@ -490,6 +515,7 @@ resource "routeros_move_items" "firewall_filter_order" {
     routeros_ip_firewall_filter.forward_accept_printer,
     routeros_ip_firewall_filter.forward_accept_soundbar,
     routeros_ip_firewall_filter.forward_accept_trusted_vps,
+    routeros_ip_firewall_filter.forward_accept_k8s_vps_proxy,
     routeros_ip_firewall_filter.forward_accept_vlan_internet,
     routeros_ip_firewall_filter.forward_accept_soulseek,
     routeros_ip_firewall_filter.forward_accept_palworld,
