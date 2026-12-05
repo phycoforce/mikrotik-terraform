@@ -47,8 +47,8 @@ resource "routeros_interface_bridge_port" "sfp_sfpplus4" {
   frame_types = "admit-all"
 }
 
-# k8s nodes (logos/pneuma/ontos): untagged VLAN 20, plus tagged VLANs for the
-# Multus macvlan attachments (VLAN 40 for Home Assistant). frame_types =
+# k8s nodes (logos/pneuma/ontos): untagged VLAN 20, plus tagged VLAN 40 for
+# Home Assistant's Multus macvlan attachment (multus-iot). frame_types =
 # "admit-all" is the RouterOS default but is pinned so nobody tightens it:
 # admit-only-untagged would silently drop the tagged Multus frames while
 # VLAN 20 kept working.
@@ -124,19 +124,17 @@ resource "routeros_interface_bridge_vlan" "vlan50" {
   ]
 }
 
-# Management VLAN -- BR1 itself is tagged so BASE_VLAN stays reachable.
-# sfp5-7 carry the k8s nodes' Multus VLAN 99 attachment, which is due to be
-# removed once the UniFi controller has fully moved off the cluster. sfp4
-# (aionios) left VLAN 99 on 2026-12-04 when the UniFi OS VM moved to VLAN 50.
+# Management VLAN -- BR1 itself is tagged so BASE_VLAN stays reachable, and
+# sfp-sfpplus2 carries it to the router. No host ports: sfp4 (aionios) left
+# VLAN 99 on 2026-12-04 when the UniFi OS VM moved to VLAN 50, and sfp5-7 (k8s
+# nodes) left it on 2026-12-05 once the in-cluster UniFi controller and its
+# multus-mgt attachment were removed.
 resource "routeros_interface_bridge_vlan" "vlan99" {
   bridge   = routeros_interface_bridge.br1.name
   vlan_ids = ["99"]
   tagged = [
     routeros_interface_bridge.br1.name,
     routeros_interface_ethernet.sfp_sfpplus2.name,
-    routeros_interface_ethernet.sfp_sfpplus5.name,
-    routeros_interface_ethernet.sfp_sfpplus6.name,
-    routeros_interface_ethernet.sfp_sfpplus7.name,
   ]
 
   lifecycle {
