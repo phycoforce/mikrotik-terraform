@@ -5,6 +5,11 @@ set shell := ["bash", "-euo", "pipefail", "-c"]
 default:
     just --list
 
+# Resolve a template's op:// references from 1Password to stdout
+[private]
+template file:
+    op inject --in-file "{{ file }}"
+
 # Initialise one device module (device: router | switch)
 [group('tofu')]
 init device:
@@ -29,7 +34,7 @@ validate device:
 # Preview changes for one device (device: router | switch)
 [group('tofu')]
 plan device:
-    tofu -chdir=devices/{{ device }} plan
+    tofu -chdir=devices/{{ device }} plan -var-file=<(just template devices/{{ device }}/terraform.tfvars.tpl)
 
 # Preview changes for both devices, sequentially
 [group('tofu')]
@@ -44,7 +49,7 @@ apply device:
     set -euo pipefail
     cd devices/{{ device }}
     trap 'rm -f .tfplan' EXIT
-    tofu plan -out=.tfplan
+    tofu plan -out=.tfplan -var-file=<(just template "{{ justfile_directory() }}/devices/{{ device }}/terraform.tfvars.tpl")
     read -rp $'\nApply this plan to {{ device }}? [y/N] ' answer
     if [[ "${answer}" == "y" || "${answer}" == "Y" ]]; then
         tofu apply .tfplan
@@ -65,7 +70,8 @@ drift:
     set -uo pipefail
     rc=0
     for d in switch router; do
-        tofu -chdir=devices/$d plan -detailed-exitcode -no-color >/dev/null 2>&1
+        tofu -chdir=devices/$d plan -detailed-exitcode -no-color \
+            -var-file=<(just template devices/$d/terraform.tfvars.tpl) >/dev/null 2>&1
         case $? in
             0) echo "$d: clean (no drift)" ;;
             2) echo "$d: DRIFT — run: just plan $d"; rc=1 ;;

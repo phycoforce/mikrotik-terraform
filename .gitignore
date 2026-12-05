@@ -6,10 +6,10 @@
 crash.log
 crash.*.log
 
-# Variable files — may contain credentials
+# Variable files — secrets come from 1Password via terraform.tfvars.tpl; keep
+# any rendered or legacy tfvars out of git
 *.tfvars
 *.tfvars.json
-!example.tfvars
 
 # Device exports and ID dumps may contain sensitive values
 *.rsc

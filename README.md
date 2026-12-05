@@ -55,11 +55,29 @@ Rules of the road:
 
 ## Credentials
 
-Each module reads `terraform.tfvars` (gitignored — copy from
-`example.tfvars`): `username`/`password` for the device's `terraform` user,
-plus `pppoe_password` on the router. Alternatively export `ROS_USERNAME` /
-`ROS_PASSWORD` and keep no tfvars. State files contain these secrets plus the
-PPPoE password — treat `*.tfstate` accordingly (both are gitignored).
+Secrets live in the 1Password `infrastructure` vault and are never written to
+disk. Each module has a committed `terraform.tfvars.tpl` holding `op://`
+references; the `just` recipes resolve it with `op inject` and stream the
+result to tofu as `-var-file=<(...)`.
+
+| Reference | Used for |
+|---|---|
+| `op://infrastructure/mikrotik-router/TERRAFORM_PASSWORD` | router `terraform` user (provider login) |
+| `op://infrastructure/mikrotik-router/PPPOE_PASSWORD` | Vodafone PPPoE client |
+| `op://infrastructure/wireguard-vps/PSK` | wg-vps pre-shared key (shared with the vps repo) |
+| `op://infrastructure/mikrotik-switch/TERRAFORM_PASSWORD` | switch `terraform` user |
+
+`op` authenticates through the 1Password desktop app (Settings → Developer →
+Integrate with 1Password CLI); the first call in each terminal asks for
+approval. Running tofu by hand needs the same var file:
+
+```sh
+tofu -chdir=devices/router plan -var-file=<(op inject -i devices/router/terraform.tfvars.tpl)
+```
+
+State still contains the PPPoE password and the PSK (the provider stores
+them), and saved plan files contain every variable — treat `*.tfstate` and
+`.tfplan` accordingly (both are gitignored).
 
 ## User management and the `policy` right
 
@@ -86,10 +104,10 @@ though the binary API service is disabled.
 
 ### A workstation (repo already live)
 
-1. Install `tofu` (>= 1.12) and optionally `just`.
+1. Install `tofu` (>= 1.12), `just`, and the 1Password app and CLI (`op`),
+   with the app's CLI integration enabled.
 2. `just init-all`
-3. Create `devices/*/terraform.tfvars` from the `example.tfvars` files.
-4. `just plan-all` — both must show "No changes".
+3. `just plan-all` — both must show "No changes".
 
 ### A fresh/replacement device
 

@@ -1,5 +1,5 @@
 # Vodafone PPPoE WAN link — rides the VODAFONE_VLAN (911) on ether2 (ONT).
-# The password comes from terraform.tfvars (gitignored); the REST import also
+# The password comes from 1Password (terraform.tfvars.tpl); the REST import also
 # returns it (terraform user has the `sensitive` policy), so state and config
 # agree and no write occurs on adoption.
 

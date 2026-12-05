@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Dump RouterOS .id values over REST for generating import {} blocks.
-# usage: ./dump-ids.sh https://192.168.0.1 terraform '<password>' router
+# usage: ./dump-ids.sh https://192.168.0.1 terraform "$(op read op://infrastructure/mikrotik-router/TERRAFORM_PASSWORD)" router
 #
 # ⚠️  The output contains the PPPoE password when run with the `sensitive`
 #     policy. *-ids.json is gitignored — delete the dumps once imports are done.

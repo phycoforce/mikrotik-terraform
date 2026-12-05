@@ -9,8 +9,9 @@ terraform {
 }
 
 # The provider speaks REST over the www/www-ssl service (not api/api-ssl).
-# Credentials: set username/password in terraform.tfvars (gitignored), or
-# leave them unset and export ROS_USERNAME / ROS_PASSWORD instead.
+# Credentials: terraform.tfvars.tpl holds op:// references that the justfile
+# resolves from 1Password and passes as -var-file=<(...). With no var file,
+# export ROS_USERNAME / ROS_PASSWORD instead.
 provider "routeros" {
   hosturl        = var.hosturl
   username       = var.username

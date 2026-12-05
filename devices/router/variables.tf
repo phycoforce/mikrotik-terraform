@@ -39,5 +39,5 @@ variable "pppoe_password" {
 variable "wg_vps_psk" {
   type        = string
   sensitive   = true
-  description = "WireGuard pre-shared key for the wg-vps peer (1Password: \"WireGuard PSK - home router to Hetzner VPS\"). Same value as wg_vps_psk in the vps repo's secrets.yml."
+  description = "WireGuard pre-shared key for the wg-vps peer (op://infrastructure/wireguard-vps/PSK). Same value as wg_vps_psk in the vps repo."
 }
