@@ -507,7 +507,7 @@ import {
 }
 
 import {
-  to = routeros_ip_firewall_addr_list.k8s_external_ingress
+  to = routeros_ip_firewall_addr_list.k8s_slskd
   id = "*6"
 }
 

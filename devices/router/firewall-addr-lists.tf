@@ -47,10 +47,20 @@ resource "routeros_ip_firewall_addr_list" "k8s_postgres" {
   comment = "postgres"
 }
 
-resource "routeros_ip_firewall_addr_list" "k8s_external_ingress" {
+# Was "external-ingress" (k8s_external_ingress) until 2026-12-06: envoy-external
+# left this IP for 10.0.20.248 in 2025-09 and slskd's Soulseek listener now
+# holds it. The moved block keeps a checkout whose state predates the rename
+# from destroying and re-creating the row; drop it once every checkout has
+# applied.
+resource "routeros_ip_firewall_addr_list" "k8s_slskd" {
   list    = "k8s-cluster"
   address = "10.0.20.247"
-  comment = "external-ingress"
+  comment = "slskd"
+}
+
+moved {
+  from = routeros_ip_firewall_addr_list.k8s_external_ingress
+  to   = routeros_ip_firewall_addr_list.k8s_slskd
 }
 
 resource "routeros_ip_firewall_addr_list" "k8s_internal_ingress" {
