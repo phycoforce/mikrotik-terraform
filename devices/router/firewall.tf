@@ -384,8 +384,8 @@ resource "routeros_ip_firewall_filter" "forward_accept_soulseek" {
   chain             = "forward"
   action            = "accept"
   comment           = "SoulSeek"
-  dst_address       = "10.0.20.244"
-  dst_port          = "50300"
+  dst_address       = "10.0.20.247"
+  dst_port          = "50429"
   in_interface_list = routeros_interface_list.wan.name
   protocol          = "tcp"
 }

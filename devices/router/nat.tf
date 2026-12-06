@@ -25,16 +25,20 @@ resource "routeros_ip_firewall_nat" "srcnat_masquerade" {
 }
 
 # 2 — pairs with the "SoulSeek" filter rule in firewall.tf, which accepts the
-# forwarded traffic once this rule has rewritten the destination.
+# forwarded traffic once this rule has rewritten the destination. Targets the
+# slskd LoadBalancer (download/slskd-soulseek). The WAN port must equal slskd's
+# SLSKD_SLSK_LISTEN_PORT: slskd advertises that port to the Soulseek server, so
+# peers dial WAN:<listen port>. Repointed 2026-12-06 from 10.0.20.244:50300,
+# which slskd had left in home-ops#1086 (2025-10-13).
 resource "routeros_ip_firewall_nat" "dstnat_soulseek" {
   chain             = "dstnat"
   action            = "dst-nat"
   comment           = "SoulSeek"
-  dst_port          = "50300"
+  dst_port          = "50429"
   in_interface_list = routeros_interface_list.wan.name
   protocol          = "tcp"
-  to_addresses      = "10.0.20.244"
-  to_ports          = "50300"
+  to_addresses      = "10.0.20.247"
+  to_ports          = "50429"
 }
 
 # 3 — pairs with the "palworld udp" filter rule, which matches
