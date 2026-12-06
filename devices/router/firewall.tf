@@ -246,9 +246,9 @@ resource "routeros_ip_firewall_filter" "forward_accept_squid" {
 # the terminal forward drop is re-enabled.
 #
 # A "Trusted VLAN to Owncast Ingest" accept (.id *79) used to sit above this
-# rule; its match set was a strict subset of rule 8's (10.0.20.244 is in the
-# k8s-cluster list, comment "owncast-ingress") and its lifetime counters were
-# 0, so it was removed on 2026-07-30 (post-migration audit).
+# rule; its match set was a strict subset of rule 8's (10.0.20.244 was then in
+# the k8s-cluster list, comment "owncast-ingress") and its lifetime counters
+# were 0, so it was removed on 2026-07-30 (post-migration audit).
 resource "routeros_ip_firewall_filter" "forward_accept_trusted_switch" {
   chain            = "forward"
   action           = "accept"

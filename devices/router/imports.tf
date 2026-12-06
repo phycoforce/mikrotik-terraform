@@ -527,11 +527,6 @@ import {
 }
 
 import {
-  to = routeros_ip_firewall_addr_list.k8s_owncast_ingress
-  id = "*A"
-}
-
-import {
   to = routeros_ip_firewall_addr_list.kindles_aaron
   id = "*B"
 }

@@ -1,10 +1,10 @@
 # Firewall address lists
-# Three lists, 15 static rows total. Every row is enabled and has no timeout,
+# Three lists, 14 static rows total. Every row is enabled and has no timeout,
 # so only address/list/comment are expressed. dynamic and creation_time are
 # read-only. No dynamic:true rows exist in this menu on the live device.
 #
 # Addresses are literals rather than references: the k8s LoadBalancer VIPs
-# (10.0.20.244-250) are allocated by MetalLB/kube-vip in the cluster, not by
+# (10.0.20.245-250) are allocated by MetalLB/kube-vip in the cluster, not by
 # anything in this configuration, and the two Kindle addresses come from the
 # DHCP leases in dhcp.tf but the firewall rows are independent of them.
 
@@ -33,12 +33,6 @@ resource "routeros_ip_firewall_addr_list" "k8s_aionios" {
   list    = "k8s-cluster"
   address = "10.0.20.10"
   comment = "aionios"
-}
-
-resource "routeros_ip_firewall_addr_list" "k8s_owncast_ingress" {
-  list    = "k8s-cluster"
-  address = "10.0.20.244"
-  comment = "owncast-ingress"
 }
 
 resource "routeros_ip_firewall_addr_list" "k8s_plex" {
@@ -70,6 +64,9 @@ resource "routeros_ip_firewall_addr_list" "k8s_kube_vip" {
   address = "10.0.20.250"
   comment = "kube-vip"
 }
+
+# The "owncast-ingress" row (10.0.20.244, *A) was removed on 2026-12-06 when
+# owncast left the cluster (home-ops#3554).
 
 # kindles — the two UNTRUSTED_VLAN Kindles, pinned by the static DHCP leases in
 # dhcp.tf (10.0.30.15 / 10.0.30.18).
