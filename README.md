@@ -24,16 +24,23 @@ fresh bootstrap).
 ## Day-to-day usage
 
 The two modules are independent — separate directories, separate state files,
-separate credentials. There is no "apply both at once"; `*-all` recipes just
+separate credentials. There is no "apply both at once"; `*-all` tasks just
 run the devices sequentially (switch first, then router).
 
+Tasks are [mise](https://mise.jdx.dev/) tasks defined in `mise.toml`:
+
 ```sh
-just              # list recipes
-just plan router  # preview changes for one device
-just apply router # plan → confirm → apply for one device
-just plan-all     # preview both, sequentially
-just drift        # quick clean/drift check for both modules
+mise tasks                # list tasks
+mise run plan router      # preview changes for one device
+mise run apply router     # plan → confirm → apply for one device
+mise run plan-all         # preview both, sequentially
+mise run drift            # quick clean/drift check for both modules
 ```
+
+`plan`, `apply`, `init`, `fmt` and `state` pass any extra arguments through
+to tofu, e.g. `mise run plan router -target='routeros_ip_firewall_filter.x'`
+or `mise run fmt -check`; for `apply` they go to the plan step, so the saved
+plan you confirm is exactly what gets applied.
 
 Raw commands, if you prefer: `tofu -chdir=devices/<device> plan|apply`.
 
@@ -45,7 +52,7 @@ Rules of the road:
   `firewall.tf`/`nat.tf` assert on-device order. Adding/removing/reordering a
   rule means updating the matching `sequence` list in the same change.
 - After any router apply, check the switch still answers (it is managed
-  in-band through the router): `just drift` or a quick
+  in-band through the router): `mise run drift` or a quick
   `curl -k https://192.168.0.2`.
 - Never add DNS records with comment `Managed by ExternalDNS` here, and never
   import them.
@@ -57,8 +64,9 @@ Rules of the road:
 
 Secrets live in the 1Password `infrastructure` vault and are never written to
 disk. Each module has a committed `terraform.tfvars.tpl` holding `op://`
-references; the `just` recipes resolve it with `op inject` and stream the
-result to tofu as `-var-file=<(...)`.
+references; the mise tasks resolve it with `op inject` and stream the
+result to tofu as `-var-file=<(...)`. A failed `op inject` stops the task
+before tofu runs.
 
 | Reference | Used for |
 |---|---|
@@ -104,10 +112,11 @@ though the binary API service is disabled.
 
 ### A workstation (repo already live)
 
-1. Install `tofu` (>= 1.12), `just`, and the 1Password app and CLI (`op`),
+1. Install `tofu` (>= 1.12), `mise`, and the 1Password app and CLI (`op`),
    with the app's CLI integration enabled.
-2. `just init-all`
-3. `just plan-all` — both must show "No changes".
+2. `mise trust` — mise won't run tasks from an untrusted config.
+3. `mise run init-all`
+4. `mise run plan-all` — both must show "No changes".
 
 ### A fresh/replacement device
 

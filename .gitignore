@@ -19,7 +19,7 @@ crash.*.log
 .private
 .bin
 
-# Local plan files (created by `just apply`; contain sensitive values)
+# Local plan files (created by `mise run apply`; contain sensitive values)
 .tfplan
 
 # LLM
