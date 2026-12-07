@@ -115,12 +115,17 @@ resource "routeros_ip_firewall_filter" "input_accept_bgp" {
 # DNS records over the REST API (www/www-ssl). Its pods egress with the node
 # address, so only the three node IPs (k8s-nodes list) are allowed. Added
 # 2026-07-30 after the input lockdown broke ExternalDNS reconciliation.
+# Narrowed to 443 on 2026-12-07, once the webhook's MIKROTIK_BASEURL (in its
+# 1Password item, not the home-ops repo) moved from http:// to
+# https://10.0.20.1. Every cluster pod egresses as a node IP, so this rule also
+# exposes the WebFig/REST login to any pod; the aaron user's address
+# restriction in users.tf is what keeps full-rights logins off this path.
 resource "routeros_ip_firewall_filter" "input_accept_externaldns_api" {
   chain            = "input"
   action           = "accept"
   comment          = "ExternalDNS REST API from k8s nodes"
   protocol         = "tcp"
-  dst_port         = "80,443"
+  dst_port         = "443"
   src_address_list = "k8s-nodes"
 
   depends_on = [
