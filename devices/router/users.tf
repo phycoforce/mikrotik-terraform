@@ -57,9 +57,16 @@ resource "routeros_system_user" "terraform" {
 # SSH public keys (/user/ssh-keys) are likewise out-of-band by choice: RouterOS
 # /export never emits them, and they are re-added manually on a fresh
 # bootstrap. aaron currently carries one authorized key on this device.
+#
+# Address-restricted (2026-12-07) to the same networks as the terraform user:
+# TRUSTED (workstation, phone) and BASE_VLAN (the ether8 recovery port). The
+# firewall already limits SSH/WinBox to MGMT, but the ExternalDNS input rule
+# opens WebFig/REST on 80/443 to the k8s node IPs, which every cluster pod
+# egresses as. Without this, any pod could attempt the full-rights login.
 resource "routeros_system_user" "aaron" {
-  name  = "aaron"
-  group = "full"
+  name    = "aaron"
+  group   = "full"
+  address = "10.0.10.0/24,192.168.0.0/24"
 }
 
 # Factory default admin account, disabled on day one and kept under management
