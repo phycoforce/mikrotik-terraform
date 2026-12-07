@@ -1,0 +1,142 @@
+# Tasks run from the repo root (wherever mise is invoked from) — `mise tasks`
+# lists them. Secrets are resolved by `op inject` at run time and handed to
+# tofu through a pipe; nothing rendered is written to disk. Keep it that way:
+# no [env] secrets and no task output logging.
+
+[task_config]
+shell = "bash -euo pipefail -c"
+
+[settings]
+task.quiet = true
+
+# Callers capture the output first (vars="$(mise run template …)") and only
+# then substitute it, so an `op inject` failure stops the task instead of
+# handing tofu an empty var file.
+[tasks.template]
+hide = true
+description = "Resolve a template's op:// references from 1Password to stdout"
+usage = 'arg "<file>" help="Template path, relative to the repo root"'
+run = 'op inject --in-file "$usage_file"'
+
+[tasks.init]
+description = "Initialise one device module"
+usage = '''
+arg "<device>" help="Device module" {
+  choices "router" "switch"
+}
+arg "[args]" var=#true help="Extra arguments for tofu init, e.g. -upgrade"
+'''
+run = '''
+eval "args=(${usage_args:-})"
+tofu -chdir="devices/$usage_device" init "${args[@]}"
+'''
+
+[tasks.init-all]
+description = "Initialise both device modules"
+run = '''
+mise run init switch
+mise run init router
+'''
+
+[tasks.fmt]
+description = "Format all HCL"
+usage = 'arg "[args]" var=#true help="Extra arguments for tofu fmt, e.g. -check -diff"'
+run = '''
+eval "args=(${usage_args:-})"
+tofu fmt -recursive "${args[@]}" devices
+'''
+
+[tasks.validate]
+description = "Validate one device module"
+usage = '''
+arg "<device>" help="Device module" {
+  choices "router" "switch"
+}
+'''
+run = 'tofu -chdir="devices/$usage_device" validate'
+
+[tasks.plan]
+description = "Preview changes for one device"
+usage = '''
+arg "<device>" help="Device module" {
+  choices "router" "switch"
+}
+arg "[args]" var=#true help="Extra arguments for tofu plan, e.g. -target=ADDR"
+'''
+run = '''
+eval "args=(${usage_args:-})"
+vars="$(mise run template "devices/$usage_device/terraform.tfvars.tpl")"
+tofu -chdir="devices/$usage_device" plan -var-file=<(printf '%s\n' "$vars") "${args[@]}"
+'''
+
+[tasks.plan-all]
+description = "Preview changes for both devices, sequentially"
+run = '''
+mise run plan switch
+mise run plan router
+'''
+
+# The plan is saved to devices/<device>/.tfplan (gitignored, removed on exit)
+# and applied verbatim, so what was confirmed is exactly what is applied. The
+# saved plan embeds the variable values, so the apply step needs no var file.
+[tasks.apply]
+description = "Plan, confirm, then apply exactly that plan for one device"
+interactive = true
+usage = '''
+arg "<device>" help="Device module" {
+  choices "router" "switch"
+}
+arg "[args]" var=#true help="Extra arguments for tofu plan, e.g. -target=ADDR"
+'''
+run = '''
+eval "args=(${usage_args:-})"
+dir="devices/$usage_device"
+vars="$(mise run template "$dir/terraform.tfvars.tpl")"
+trap 'rm -f "$dir/.tfplan"' EXIT
+tofu -chdir="$dir" plan -out=.tfplan -var-file=<(printf '%s\n' "$vars") "${args[@]}"
+read -rp $'\nApply this plan to '"$usage_device"'? [y/N] ' answer
+if [[ "$answer" == "y" || "$answer" == "Y" ]]; then
+    tofu -chdir="$dir" apply .tfplan
+else
+    echo "aborted — nothing applied"
+fi
+'''
+
+[tasks.apply-all]
+description = "Apply both devices, sequentially (each with its own confirmation)"
+interactive = true
+run = '''
+mise run apply switch
+mise run apply router
+'''
+
+[tasks.drift]
+description = "Quick drift check across both modules (empty plan = healthy)"
+run = '''
+rc=0
+for d in switch router; do
+    vars="$(mise run template "devices/$d/terraform.tfvars.tpl")"
+    status=0
+    tofu -chdir="devices/$d" plan -detailed-exitcode -no-color \
+        -var-file=<(printf '%s\n' "$vars") >/dev/null 2>&1 || status=$?
+    case $status in
+        0) echo "$d: clean (no drift)" ;;
+        2) echo "$d: DRIFT — run: mise run plan $d"; rc=1 ;;
+        *) echo "$d: ERROR — run: mise run plan $d"; rc=1 ;;
+    esac
+done
+exit $rc
+'''
+
+[tasks.state]
+description = "List every resource in a device's state"
+usage = '''
+arg "<device>" help="Device module" {
+  choices "router" "switch"
+}
+arg "[args]" var=#true help="Extra arguments for tofu state list, e.g. an address filter"
+'''
+run = '''
+eval "args=(${usage_args:-})"
+tofu -chdir="devices/$usage_device" state list "${args[@]}"
+'''

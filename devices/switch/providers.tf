@@ -10,8 +10,8 @@ terraform {
 
 # The provider speaks REST over the www/www-ssl service (not api/api-ssl).
 # The switch needs www-ssl enabled first — see .private/MIGRATION-BRIEF.md §3.1.
-# Credentials: terraform.tfvars.tpl holds op:// references that the justfile
-# resolves from 1Password and passes as -var-file=<(...). With no var file,
+# Credentials: terraform.tfvars.tpl holds op:// references that the mise tasks
+# resolve from 1Password and pass as -var-file=<(...). With no var file,
 # export ROS_USERNAME / ROS_PASSWORD instead.
 provider "routeros" {
   hosturl        = var.hosturl
