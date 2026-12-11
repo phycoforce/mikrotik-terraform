@@ -437,6 +437,13 @@ import {
   id = "*5C80"
 }
 
+# Created 2026-11-20 by an uncommitted apply from another checkout. The block is
+# a no-op where the lease is already in state.
+import {
+  to = routeros_ip_dhcp_server_lease.iot_lg_tv
+  id = "*F6A8"
+}
+
 # dns.tf — routeros_ip_dns has NO Importer in provider v1.99.1: the DNS
 # settings cannot be imported at any id. The resource is adopted on first
 # apply, when the provider POSTs the configured attributes to /ip/dns/set.

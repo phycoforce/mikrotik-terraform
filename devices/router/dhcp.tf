@@ -307,3 +307,14 @@ resource "routeros_ip_dhcp_server_lease" "iot_soundbar" {
   server      = routeros_ip_dhcp_server.iot_dhcp.name
   comment     = "Samsung HW-Q930F soundbar"
 }
+
+# LG C6 TV Static Lease — pins the address the TRUSTED access rule in
+# firewall.tf targets. Created 2026-11-20 from another checkout and never
+# committed. It is adopted here through an import block (imports.tf).
+resource "routeros_ip_dhcp_server_lease" "iot_lg_tv" {
+  address     = "10.0.40.9"
+  mac_address = "8C:77:79:69:64:2E"
+  client_id   = "1:8c:77:79:69:64:2e"
+  server      = routeros_ip_dhcp_server.iot_dhcp.name
+  comment     = "LG C6 TV"
+}

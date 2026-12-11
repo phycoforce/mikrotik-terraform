@@ -1,4 +1,4 @@
-# Firewall filter — 29 static rules, 11 in chain=input and 18 in chain=forward.
+# Firewall filter — 30 static rules, 11 in chain=input and 19 in chain=forward.
 #
 # THIS FILE IS ORDINAL. RouterOS evaluates filter rules top-to-bottom and both
 # chains end in a terminal drop, so the order of the rules is part of the
@@ -337,6 +337,32 @@ resource "routeros_ip_firewall_filter" "forward_accept_soundbar" {
   in_interface     = routeros_interface_vlan.trusted_vlan.name
 }
 
+# 13a2 — TRUSTED to the IOT_VLAN LG C6 TV (added 2026-12-10, permanent since
+# 2026-12-11). The rooted TV runs Glasshouse, a server on the TV: its dashboard
+# and API on 8080, phone handoff on 8081, and SSH on 22. The rule also carries
+# LG's own remote API (3000/3001), Google Cast (8008/8009/8443), and webOS dev
+# tooling from the Mac. There is no port matcher, so the scope is the single
+# destination host, as with 13a. A port list was considered and rejected:
+# every TRUSTED device is the owner's, and the TV's root telnet (23) is off.
+#
+# TRUSTED initiates only. TV→TRUSTED connections still hit rule 17, such as a
+# dev server on the Mac that the TV calls back, or AirPlay's receiver-initiated
+# flows. A logged capture with rule 17 on (2026-12-11) found the TV initiates
+# nothing cross-VLAN in normal use.
+#
+# `disabled = false` is pinned, as on rule 17: the provider suppresses diffs for
+# an unset `disabled`, so the pin is what asserts the rule stays on. A rule
+# turned off by hand now shows up in the plan.
+resource "routeros_ip_firewall_filter" "forward_accept_lg_tv" {
+  chain            = "forward"
+  action           = "accept"
+  comment          = "Trusted VLAN to LG TV"
+  connection_state = "new"
+  dst_address      = routeros_ip_dhcp_server_lease.iot_lg_tv.address
+  in_interface     = routeros_interface_vlan.trusted_vlan.name
+  disabled         = false
+}
+
 # 13b — TRUSTED to the Hetzner VPS over the site-to-site tunnel (added
 # 2026-12-05). No port matcher: ufw on the VPS owns port policy, so a new VPS
 # service needs no router change.
@@ -430,7 +456,7 @@ resource "routeros_ip_firewall_filter" "forward_drop_all" {
 # Filter rule order
 # ---------------------------------------------------------------------------
 #
-# routeros_move_items asserts the on-device order of the 29 rules above.
+# routeros_move_items asserts the on-device order of the 30 rules above.
 # Behaviour verified in the provider source (routeros/resource_move.go,
 # v1.99.1):
 #
@@ -458,7 +484,7 @@ resource "routeros_ip_firewall_filter" "forward_drop_all" {
 #   * Destroy only drops it from state (DefaultSystemDelete) and emits a
 #     warning; it never deletes or reorders rules.
 #
-# depends_on covers all 29 rules so the move cannot be attempted before every
+# depends_on covers all 30 rules so the move cannot be attempted before every
 # rule exists in state.
 resource "routeros_move_items" "firewall_filter_order" {
   resource_path = "/ip/firewall/filter"
@@ -487,6 +513,7 @@ resource "routeros_move_items" "firewall_filter_order" {
     routeros_ip_firewall_filter.forward_accept_plex.id,            # 12
     routeros_ip_firewall_filter.forward_accept_printer.id,         # 13
     routeros_ip_firewall_filter.forward_accept_soundbar.id,        # 13a
+    routeros_ip_firewall_filter.forward_accept_lg_tv.id,           # 13a2
     routeros_ip_firewall_filter.forward_accept_trusted_vps.id,     # 13b
     routeros_ip_firewall_filter.forward_accept_k8s_vps_proxy.id,   # 13c
     routeros_ip_firewall_filter.forward_accept_vlan_internet.id,   # 14
@@ -519,6 +546,7 @@ resource "routeros_move_items" "firewall_filter_order" {
     routeros_ip_firewall_filter.forward_accept_plex,
     routeros_ip_firewall_filter.forward_accept_printer,
     routeros_ip_firewall_filter.forward_accept_soundbar,
+    routeros_ip_firewall_filter.forward_accept_lg_tv,
     routeros_ip_firewall_filter.forward_accept_trusted_vps,
     routeros_ip_firewall_filter.forward_accept_k8s_vps_proxy,
     routeros_ip_firewall_filter.forward_accept_vlan_internet,
