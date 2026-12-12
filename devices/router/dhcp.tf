@@ -161,11 +161,11 @@ resource "routeros_ip_dhcp_server_option" "unifi_controller" {
 # above). A quoted IP is sent as four bytes. Not forced: every DHCP client
 # requests option 6.
 #
-# The RouterOS 7.25 manual says lease options take precedence over server and
-# network options. It does not say whether that includes the network's own
-# dns-server field, which still hands out 1.1.1.1/8.8.8.8. After the first
-# apply, check that the TV actually received 10.0.40.1. If the network field
-# wins instead, the TV just keeps public DNS and nothing breaks.
+# A lease's option 6 overrides the network's own dns-server field (which still
+# hands out 1.1.1.1/8.8.8.8). The RouterOS 7.25 manual only states lease >
+# server > network precedence for option lists. The dns-server case was
+# verified on 7.25.1 on 2026-12-12: the TV's lease got 10.0.40.1, and its DNS
+# went to the router.
 resource "routeros_ip_dhcp_server_option" "iot_router_dns" {
   name  = "iot-router-dns"
   code  = 6
