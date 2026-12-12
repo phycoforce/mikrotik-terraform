@@ -92,7 +92,11 @@ resource "routeros_ip_dhcp_server" "unifi_dhcp" {
 # also hand out PXE/netboot.xyz pointers (next_server is aionios, 10.0.20.10).
 #
 # NOTE: IOT deliberately hands out public resolvers (1.1.1.1, 8.8.8.8) instead
-# of the router — IoT clients do not use the router's DoH resolver.
+# of the router — IoT clients do not use the router's DoH resolver. NextDNS
+# filtering could block the cloud services IoT devices depend on, and their own
+# VLAN is the containment instead. Exceptions are per device and opt-in: a lease
+# that should resolve through the router carries the iot_router_dns option
+# (below). The LG TV is the only one so far.
 
 resource "routeros_ip_dhcp_server_network" "trusted" {
   address        = "10.0.10.0/24"
@@ -150,6 +154,22 @@ resource "routeros_ip_dhcp_server_option" "unifi_controller" {
   value = format("0x0104%s", join("", [
     for octet in split(".", routeros_ip_dns_record.unifi_internal.address) : format("%02x", tonumber(octet))
   ]))
+}
+
+# Option 6 (DNS servers), the router's IOT address (added 2026-12-12). It is
+# attached to individual IOT leases, never to the IOT network (see the NOTE
+# above). A quoted IP is sent as four bytes. Not forced: every DHCP client
+# requests option 6.
+#
+# The RouterOS 7.25 manual says lease options take precedence over server and
+# network options. It does not say whether that includes the network's own
+# dns-server field, which still hands out 1.1.1.1/8.8.8.8. After the first
+# apply, check that the TV actually received 10.0.40.1. If the network field
+# wins instead, the TV just keeps public DNS and nothing breaks.
+resource "routeros_ip_dhcp_server_option" "iot_router_dns" {
+  name  = "iot-router-dns"
+  code  = 6
+  value = "'${routeros_ip_dhcp_server_network.iot.gateway}'"
 }
 
 # Static DHCP leases
@@ -311,10 +331,16 @@ resource "routeros_ip_dhcp_server_lease" "iot_soundbar" {
 # LG C6 TV Static Lease — pins the address the TRUSTED access rule in
 # firewall.tf targets. Created 2026-11-20 from another checkout and never
 # committed. It is adopted here through an import block (imports.tf).
+#
+# dhcp_option (added 2026-12-12) makes the router the TV's resolver. Glasshouse
+# on the TV connects to the MQTT broker by name (TLS checks it), and that
+# record exists only in the router's static DNS, written by ExternalDNS. As a
+# side effect, all of the TV's lookups now go through NextDNS.
 resource "routeros_ip_dhcp_server_lease" "iot_lg_tv" {
   address     = "10.0.40.9"
   mac_address = "8C:77:79:69:64:2E"
   client_id   = "1:8c:77:79:69:64:2e"
   server      = routeros_ip_dhcp_server.iot_dhcp.name
   comment     = "LG C6 TV"
+  dhcp_option = routeros_ip_dhcp_server_option.iot_router_dns.name
 }

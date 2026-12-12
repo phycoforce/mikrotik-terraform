@@ -1,4 +1,4 @@
-# Firewall filter — 30 static rules, 11 in chain=input and 19 in chain=forward.
+# Firewall filter — 31 static rules, 11 in chain=input and 20 in chain=forward.
 #
 # THIS FILE IS ORDINAL. RouterOS evaluates filter rules top-to-bottom and both
 # chains end in a terminal drop, so the order of the rules is part of the
@@ -71,7 +71,8 @@ resource "routeros_ip_firewall_filter" "input_accept_base_vlan" {
 
 # 3a-3e — service carve-outs for the VLANs no longer covered by rule 2.
 # DNS for every VLAN whose DHCP network hands out the router as resolver
-# (TRUSTED/SERVER/UNTRUSTED/BASE; IOT uses 1.1.1.1/8.8.8.8 directly).
+# (TRUSTED/SERVER/UNTRUSTED/BASE; IOT uses 1.1.1.1/8.8.8.8 directly, except
+# leases carrying the iot_router_dns option in dhcp.tf, currently the LG TV).
 resource "routeros_ip_firewall_filter" "input_accept_dns_udp" {
   chain             = "input"
   action            = "accept"
@@ -363,6 +364,33 @@ resource "routeros_ip_firewall_filter" "forward_accept_lg_tv" {
   disabled         = false
 }
 
+# 13a3 — the LG TV to the Mosquitto MQTT broker in the cluster (added
+# 2026-12-12). Glasshouse on the TV publishes to the broker over MQTT/TLS
+# (8883), and Home Assistant uses the same broker from inside the cluster. The
+# broker is a Cilium LoadBalancer IP (10.0.20.243), advertised to the router
+# over BGP like every other LB IP. The TV connects by name, since TLS checks the
+# hostname, and resolves it through the router via its lease's DNS option
+# (dhcp.tf). Rules 3a/3b already accept DNS from IOT.
+#
+# The IP is deliberately NOT in the k8s-cluster address list. That list is a
+# matcher, not just a label: rules 8 and 9 would then open the broker to all of
+# TRUSTED and to the UNTRUSTED Kindles.
+#
+# in_interface pins the source to IOT_VLAN, so a host on another VLAN that
+# spoofs 10.0.40.9 does not match. `disabled = false` is pinned, as on 13a2.
+resource "routeros_ip_firewall_filter" "forward_accept_lg_tv_mqtt" {
+  chain            = "forward"
+  action           = "accept"
+  comment          = "LG TV to MQTT broker"
+  connection_state = "new"
+  protocol         = "tcp"
+  src_address      = routeros_ip_dhcp_server_lease.iot_lg_tv.address
+  dst_address      = "10.0.20.243"
+  dst_port         = "8883"
+  in_interface     = routeros_interface_vlan.iot_vlan.name
+  disabled         = false
+}
+
 # 13b — TRUSTED to the Hetzner VPS over the site-to-site tunnel (added
 # 2026-12-05). No port matcher: ufw on the VPS owns port policy, so a new VPS
 # service needs no router change.
@@ -456,7 +484,7 @@ resource "routeros_ip_firewall_filter" "forward_drop_all" {
 # Filter rule order
 # ---------------------------------------------------------------------------
 #
-# routeros_move_items asserts the on-device order of the 30 rules above.
+# routeros_move_items asserts the on-device order of the 31 rules above.
 # Behaviour verified in the provider source (routeros/resource_move.go,
 # v1.99.1):
 #
@@ -484,7 +512,7 @@ resource "routeros_ip_firewall_filter" "forward_drop_all" {
 #   * Destroy only drops it from state (DefaultSystemDelete) and emits a
 #     warning; it never deletes or reorders rules.
 #
-# depends_on covers all 30 rules so the move cannot be attempted before every
+# depends_on covers all 31 rules so the move cannot be attempted before every
 # rule exists in state.
 resource "routeros_move_items" "firewall_filter_order" {
   resource_path = "/ip/firewall/filter"
@@ -514,6 +542,7 @@ resource "routeros_move_items" "firewall_filter_order" {
     routeros_ip_firewall_filter.forward_accept_printer.id,         # 13
     routeros_ip_firewall_filter.forward_accept_soundbar.id,        # 13a
     routeros_ip_firewall_filter.forward_accept_lg_tv.id,           # 13a2
+    routeros_ip_firewall_filter.forward_accept_lg_tv_mqtt.id,      # 13a3
     routeros_ip_firewall_filter.forward_accept_trusted_vps.id,     # 13b
     routeros_ip_firewall_filter.forward_accept_k8s_vps_proxy.id,   # 13c
     routeros_ip_firewall_filter.forward_accept_vlan_internet.id,   # 14
@@ -547,6 +576,7 @@ resource "routeros_move_items" "firewall_filter_order" {
     routeros_ip_firewall_filter.forward_accept_printer,
     routeros_ip_firewall_filter.forward_accept_soundbar,
     routeros_ip_firewall_filter.forward_accept_lg_tv,
+    routeros_ip_firewall_filter.forward_accept_lg_tv_mqtt,
     routeros_ip_firewall_filter.forward_accept_trusted_vps,
     routeros_ip_firewall_filter.forward_accept_k8s_vps_proxy,
     routeros_ip_firewall_filter.forward_accept_vlan_internet,
