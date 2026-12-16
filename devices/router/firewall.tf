@@ -1,4 +1,4 @@
-# Firewall filter — 31 static rules, 11 in chain=input and 20 in chain=forward.
+# Firewall filter — 32 static rules, 11 in chain=input and 21 in chain=forward.
 #
 # THIS FILE IS ORDINAL. RouterOS evaluates filter rules top-to-bottom and both
 # chains end in a terminal drop, so the order of the rules is part of the
@@ -346,10 +346,21 @@ resource "routeros_ip_firewall_filter" "forward_accept_soundbar" {
 # destination host, as with 13a. A port list was considered and rejected:
 # every TRUSTED device is the owner's, and the TV's root telnet (23) is off.
 #
-# TRUSTED initiates only. TV→TRUSTED connections still hit rule 17, such as a
-# dev server on the Mac that the TV calls back, or AirPlay's receiver-initiated
-# flows. A logged capture with rule 17 on (2026-12-11) found the TV initiates
-# nothing cross-VLAN in normal use.
+# This rule is TRUSTED-initiated only. The TV's own cross-VLAN connections are
+# limited to the two explicit egress rules below (13a3 MQTT, 13a4 Kodi
+# bridge). Anything else TV→TRUSTED still hits rule 17, such as a dev server on
+# the Mac that the TV calls back, or AirPlay's receiver-initiated flows. A
+# logged capture with rule 17 on (2026-12-11) found the TV initiated nothing
+# cross-VLAN in normal use; 13a3 and 13a4 were added afterwards.
+#
+# Moving the TV to TRUSTED_VLAN instead was considered and rejected on
+# 2026-12-15. TRUSTED is in MGMT (full router input, inside the address scope
+# of the aaron and terraform logins) and reaches the k8s-cluster list, switch
+# mgmt and the VPS tunnel. Every one of those would open to a rooted TV running
+# homebrew. Home Assistant reaches the TV over its VLAN 40 macvlan leg, and its
+# Wake-on-LAN broadcasts go out that leg too, so a move would have needed new
+# k8s→TV rules and a unicast-WoL/static-ARP workaround. It would not have
+# reduced the rule count.
 #
 # `disabled = false` is pinned, as on rule 17: the provider suppresses diffs for
 # an unset `disabled`, so the pin is what asserts the rule stays on. A rule
@@ -387,6 +398,32 @@ resource "routeros_ip_firewall_filter" "forward_accept_lg_tv_mqtt" {
   src_address      = routeros_ip_dhcp_server_lease.iot_lg_tv.address
   dst_address      = "10.0.20.243"
   dst_port         = "8883"
+  in_interface     = routeros_interface_vlan.iot_vlan.name
+  disabled         = false
+}
+
+# 13a4 — the LG TV to the Kodi remote bridge on the K12 (added 2026-12-15).
+# Remote Bridge for Kodi runs a root daemon on the TV that connects out to the
+# Kodi add-on on the K12. 9779 is a persistent connection carrying the remote's
+# buttons (if it drops, the TV gets its own remote back). 9780 is HTTP, used
+# only for Homebrew Channel installs and updates. Replies from the K12 ride
+# rule 7.
+#
+# The destination is the K12's .29 lease only (the Netgear A9000). Its .10
+# lease belongs to the internal MT7922, which is disabled in the BIOS; revisit
+# this rule if that card is ever re-enabled. The K12's other ports (22, 8080…)
+# stay closed to the TV.
+#
+# in_interface and `disabled = false` are pinned, as on 13a3.
+resource "routeros_ip_firewall_filter" "forward_accept_lg_tv_kodi" {
+  chain            = "forward"
+  action           = "accept"
+  comment          = "LG TV to Kodi remote bridge"
+  connection_state = "new"
+  protocol         = "tcp"
+  src_address      = routeros_ip_dhcp_server_lease.iot_lg_tv.address
+  dst_address      = routeros_ip_dhcp_server_lease.trusted_gmktec_k12_29.address
+  dst_port         = "9779,9780"
   in_interface     = routeros_interface_vlan.iot_vlan.name
   disabled         = false
 }
@@ -484,7 +521,7 @@ resource "routeros_ip_firewall_filter" "forward_drop_all" {
 # Filter rule order
 # ---------------------------------------------------------------------------
 #
-# routeros_move_items asserts the on-device order of the 31 rules above.
+# routeros_move_items asserts the on-device order of the 32 rules above.
 # Behaviour verified in the provider source (routeros/resource_move.go,
 # v1.99.1):
 #
@@ -512,7 +549,7 @@ resource "routeros_ip_firewall_filter" "forward_drop_all" {
 #   * Destroy only drops it from state (DefaultSystemDelete) and emits a
 #     warning; it never deletes or reorders rules.
 #
-# depends_on covers all 31 rules so the move cannot be attempted before every
+# depends_on covers all 32 rules so the move cannot be attempted before every
 # rule exists in state.
 resource "routeros_move_items" "firewall_filter_order" {
   resource_path = "/ip/firewall/filter"
@@ -543,6 +580,7 @@ resource "routeros_move_items" "firewall_filter_order" {
     routeros_ip_firewall_filter.forward_accept_soundbar.id,        # 13a
     routeros_ip_firewall_filter.forward_accept_lg_tv.id,           # 13a2
     routeros_ip_firewall_filter.forward_accept_lg_tv_mqtt.id,      # 13a3
+    routeros_ip_firewall_filter.forward_accept_lg_tv_kodi.id,      # 13a4
     routeros_ip_firewall_filter.forward_accept_trusted_vps.id,     # 13b
     routeros_ip_firewall_filter.forward_accept_k8s_vps_proxy.id,   # 13c
     routeros_ip_firewall_filter.forward_accept_vlan_internet.id,   # 14
@@ -577,6 +615,7 @@ resource "routeros_move_items" "firewall_filter_order" {
     routeros_ip_firewall_filter.forward_accept_soundbar,
     routeros_ip_firewall_filter.forward_accept_lg_tv,
     routeros_ip_firewall_filter.forward_accept_lg_tv_mqtt,
+    routeros_ip_firewall_filter.forward_accept_lg_tv_kodi,
     routeros_ip_firewall_filter.forward_accept_trusted_vps,
     routeros_ip_firewall_filter.forward_accept_k8s_vps_proxy,
     routeros_ip_firewall_filter.forward_accept_vlan_internet,
