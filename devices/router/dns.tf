@@ -49,7 +49,7 @@ resource "routeros_ip_dns" "dns" {
 
 # Static DNS records
 #
-# 🚫 ONLY the 9 hand-maintained /ip dns static entries are managed here
+# 🚫 ONLY the 10 hand-maintained /ip dns static entries are managed here
 # (MIGRATION-BRIEF.md §6.1). Every other live entry carries
 # comment="Managed by ExternalDNS" (64 of them on 2026-12-03) and is owned by
 # ExternalDNS in the Kubernetes cluster. Putting those under Terraform creates
@@ -68,6 +68,18 @@ resource "routeros_ip_dns_record" "aionios_internal" {
   name    = "aionios.internal"
   type    = "A"
   address = "10.0.20.10"
+}
+
+# Kubernetes API VIP (added 2026-12-19): the Cilium LB-IPAM LoadBalancer in
+# front of the three kube-apiservers, used as the talosconfig/kubeconfig
+# endpoint. Hand-maintained rather than ExternalDNS because it must resolve
+# during a cluster bootstrap, before ExternalDNS exists. The address comes
+# from the kube-vip row of the k8s-cluster address list, so the VIP is
+# defined once.
+resource "routeros_ip_dns_record" "k8s_internal" {
+  name    = "k8s.internal"
+  type    = "A"
+  address = routeros_ip_firewall_addr_list.k8s_kube_vip.address
 }
 
 # UniFi OS VM on aionios (added 2026-12-03; moved from BASE_VLAN to UNIFI_VLAN
