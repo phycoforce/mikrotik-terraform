@@ -233,6 +233,18 @@ resource "routeros_ip_dhcp_server_lease" "trusted_gmktec_k12_29" {
   comment     = "GMKtec K12"
 }
 
+# Steam Machine Static Lease — created on the router outside Terraform (its MAC
+# and client-id were last re-pointed on 2026-12-16) and adopted here on
+# 2026-12-28 through an import block (imports.tf). Its host-name reads
+# "steamdeck".
+resource "routeros_ip_dhcp_server_lease" "trusted_steam_machine" {
+  address     = "10.0.10.38"
+  mac_address = "B4:2F:03:DE:3F:F9"
+  client_id   = "1:b4:2f:3:de:3f:f9"
+  server      = routeros_ip_dhcp_server.trusted_dhcp.name
+  comment     = "Steam Machine"
+}
+
 # SERVER_DHCP — the Kubernetes nodes (PXE-booted via the netboot.xyz pointers
 # on the 10.0.20.0/24 network above)
 
