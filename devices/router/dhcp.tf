@@ -350,3 +350,20 @@ resource "routeros_ip_dhcp_server_lease" "iot_lg_tv" {
   comment     = "LG C6 TV"
   dhcp_option = routeros_ip_dhcp_server_option.iot_router_dns.name
 }
+
+# Samsung washer and dryer Static Leases (added 2026-12-28) — same addresses
+# they already held dynamically. Neither sends a client-id, so both are matched
+# on MAC only.
+resource "routeros_ip_dhcp_server_lease" "iot_dryer" {
+  address     = "10.0.40.18"
+  mac_address = "68:3A:48:36:5E:DB"
+  server      = routeros_ip_dhcp_server.iot_dhcp.name
+  comment     = "Samsung dryer"
+}
+
+resource "routeros_ip_dhcp_server_lease" "iot_washer" {
+  address     = "10.0.40.19"
+  mac_address = "50:FD:D5:06:E3:98"
+  server      = routeros_ip_dhcp_server.iot_dhcp.name
+  comment     = "Samsung washer"
+}
