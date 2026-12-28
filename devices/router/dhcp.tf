@@ -379,3 +379,13 @@ resource "routeros_ip_dhcp_server_lease" "iot_washer" {
   server      = routeros_ip_dhcp_server.iot_dhcp.name
   comment     = "Samsung washer"
 }
+
+# Echo Show Static Lease (added 2026-12-28) — same address it already held
+# dynamically.
+resource "routeros_ip_dhcp_server_lease" "iot_echo_show" {
+  address     = "10.0.40.8"
+  mac_address = "D8:BE:65:F9:61:59"
+  client_id   = "1:d8:be:65:f9:61:59"
+  server      = routeros_ip_dhcp_server.iot_dhcp.name
+  comment     = "Echo Show (Aaron's office)"
+}
