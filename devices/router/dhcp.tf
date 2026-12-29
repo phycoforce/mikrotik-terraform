@@ -245,6 +245,15 @@ resource "routeros_ip_dhcp_server_lease" "trusted_steam_machine" {
   comment     = "Steam Machine"
 }
 
+# WunderbaumJr Static Lease (added 2026-12-29) — same address it already held.
+# Matched on MAC only (no client-id), like the K12 leases above.
+resource "routeros_ip_dhcp_server_lease" "trusted_wunderbaumjr" {
+  address     = "10.0.10.7"
+  mac_address = "4C:23:38:06:30:DD"
+  server      = routeros_ip_dhcp_server.trusted_dhcp.name
+  comment     = "WunderbaumJr"
+}
+
 # SERVER_DHCP — the Kubernetes nodes (PXE-booted via the netboot.xyz pointers
 # on the 10.0.20.0/24 network above)
 
